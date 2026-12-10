@@ -17,6 +17,11 @@ class Task extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $attributes = [
+        'status' => 'pendiente',
+        'priority' => 'media',
+    ];
+
     protected function casts(): array
     {
         return [

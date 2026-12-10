@@ -25,6 +25,11 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Andrés Martínez', 'email' => 'andres@qvox.test'],
         ])->map(fn (array $data) => User::factory()->create($data));
 
+        User::factory()->inactive()->create([
+            'name' => 'Sofía Herrera',
+            'email' => 'sofia@qvox.test',
+        ]);
+
         $team = $members->push($admin);
 
         $projects = collect([

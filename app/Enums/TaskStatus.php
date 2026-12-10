@@ -21,12 +21,7 @@ enum TaskStatus: string
 
     public function allowedTransitions(): array
     {
-        return match ($this) {
-            self::Pendiente => [self::EnProgreso],
-            self::EnProgreso => [self::Pendiente, self::EnRevision],
-            self::EnRevision => [self::EnProgreso, self::Completada],
-            self::Completada => [self::EnRevision],
-        };
+        return array_values(array_filter(self::cases(), fn (self $status): bool => $status !== $this));
     }
 
     public function canTransitionTo(self $target): bool

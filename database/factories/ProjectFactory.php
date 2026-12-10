@@ -22,7 +22,11 @@ class ProjectFactory extends Factory
                 'Plataforma de analítica',
                 'Integración con pasarela de pagos',
             ]).' '.fake()->unique()->numberBetween(2026, 2099),
-            'description' => fake()->paragraph(),
+            'description' => fake()->randomElement([
+                'Iniciativa estratégica para mejorar la experiencia de los clientes y reducir los tiempos de respuesta.',
+                'Modernización de la plataforma actual con foco en escalabilidad y seguridad.',
+                'Proyecto transversal con participación de los equipos de producto, desarrollo y operaciones.',
+            ]),
             'status' => ProjectStatus::Activo,
             'owner_id' => User::factory()->admin(),
         ];

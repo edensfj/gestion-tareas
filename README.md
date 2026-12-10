@@ -1,58 +1,149 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Gestión de Tareas de Equipo
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación SPA para gestionar proyectos y tareas de equipos de trabajo: tablero Kanban con drag & drop, comentarios, log de actividad, notificaciones en cola y actualizaciones en tiempo real.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Capa | Tecnología |
+| --- | --- |
+| Backend | PHP 8.3+ · Laravel 13 · JWT (`php-open-source-saver/jwt-auth`) |
+| Frontend | Vue 3 (Composition API, `<script setup lang="ts">`) · TypeScript estricto · Pinia · Vue Router |
+| Estilos | Tailwind CSS 4 (responsive + dark mode) |
+| Base de datos | MariaDB 10.11 |
+| Build | Vite 8 · pnpm |
+| Tiempo real | Laravel Reverb + Laravel Echo |
+| Calidad | PHPUnit · Laravel Pint · ESLint · Prettier · vue-tsc |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requisitos
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.3+ con `pdo_mysql`
+- Composer 2
+- Node.js 22+ y pnpm 10+
+- MariaDB 10.6+ (o MySQL 8)
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <repo> gestion-tareas && cd gestion-tareas
+cp .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Configura en `.env` las credenciales de base de datos y genera las llaves de Reverb (`REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`) con cualquier valor aleatorio. Luego:
 
-## Contributing
+```bash
+mysql -uroot -e "CREATE DATABASE gestion_tareas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+composer run setup
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+`composer run setup` instala dependencias, genera `APP_KEY` y `JWT_SECRET`, ejecuta migraciones con seeders y compila el frontend.
 
-## Code of Conduct
+## Ejecución en desarrollo
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+composer run dev
+```
 
-## Security Vulnerabilities
+Levanta en paralelo: servidor HTTP (`:8000`), worker de colas, servidor Reverb (`:8080`) y Vite. Abre http://localhost:8000.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Usuarios de demostración
 
-## License
+Contraseña para todos: `password`
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Rol | Correo |
+| --- | --- |
+| Administrador | admin@qvox.test |
+| Miembro | carlos@qvox.test |
+| Miembro | valentina@qvox.test |
+| Miembro | andres@qvox.test |
+| Miembro (desactivado) | sofia@qvox.test |
+
+## Modelo de datos
+
+- **users**: `role` (`admin` \| `member`), `is_active`, `avatar` opcional.
+- **projects**: `status` (`activo` \| `archivado`), `owner_id` → users.
+- **tasks**: `status` (`pendiente` \| `en_progreso` \| `en_revision` \| `completada`), `priority` (`baja` \| `media` \| `alta` \| `critica`), `project_id`, `assigned_to` (nullable), `due_date`, `completed_at`, soft deletes.
+- **comments**: `task_id`, `user_id`, `body`.
+- **task_logs**: historial de actividad (`created`, `status_changed`) con `from_status` / `to_status`.
+
+Índices compuestos en `tasks(project_id, status)`, `tasks(assigned_to, status)`, `comments(task_id, created_at)` y `task_logs(task_id, created_at)`, además de `priority`, `due_date` y `projects.status`, alineados con los filtros y ordenamientos de la API.
+
+Los valores de estado y prioridad están modelados como *backed enums* de PHP (`app/Enums`) y se castean en los modelos.
+
+## Flujo de estados
+
+Las tarjetas se mueven libremente entre `pendiente`, `en_progreso`, `en_revision` y `completada`. El endpoint solo rechaza estados inexistentes o mover una tarea al estado en el que ya está. La regla vive en `TaskStatus::allowedTransitions()` y la valida `ChangeTaskStatusRequest`; el frontend usa `allowed_transitions` de cada tarea para resaltar solo las columnas válidas del Kanban.
+
+## Autorización
+
+- Middleware `role:admin` (`EnsureUserHasRole`) protege la creación, edición y eliminación de proyectos, y la creación y eliminación de tareas.
+- Middleware `active` (`EnsureUserIsActive`) en todas las rutas autenticadas: si la cuenta fue desactivada, invalida el token y responde `403` con `code: account_disabled`. Un usuario desactivado tampoco puede iniciar sesión.
+- La gestión de usuarios (listar, crear, editar rol, activar/desactivar) es solo para administradores; un admin no puede quitarse su propio rol ni desactivarse.
+- Policies (`ProjectPolicy`, `TaskPolicy`): el admin gestiona todo; un miembro solo ve y gestiona las tareas asignadas a él (editar, cambiar estado, comentar) y no puede reasignarlas ni moverlas de proyecto.
+
+## API (`/api/v1`)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| POST | `/auth/login` | Login, devuelve JWT |
+| GET | `/auth/me` | Usuario autenticado |
+| POST | `/auth/refresh` · `/auth/logout` | Refrescar / invalidar token |
+| GET | `/dashboard` | Contadores, próximas a vencer y estadísticas |
+| GET | `/projects?search=&status=&page=` | Listado paginado |
+| POST/PUT/DELETE | `/projects/{id}` | CRUD (admin) |
+| GET | `/tasks?status=&priority=&project_id=&assigned_to=&search=&sort=` | Listado paginado con filtros |
+| POST/PUT/DELETE | `/tasks/{id}` | CRUD |
+| PATCH | `/tasks/{id}/status` | Cambio de estado con validación de transición |
+| GET/POST | `/tasks/{id}/comments` | Comentarios |
+| GET | `/tasks/export` | Exportación CSV con los filtros activos |
+| GET | `/users?search=&role=&status=` | Listado paginado con contadores por estado (admin) |
+| POST/PATCH | `/users/{id}` | Crear usuario, cambiar rol o activar/desactivar (admin) |
+
+Todos los errores de validación se devuelven en español (Form Requests con `messages()` y `lang/es`).
+
+## Eventos, colas y tiempo real
+
+1. `PATCH /tasks/{id}/status` dispara `TaskStatusChanged`.
+2. El listener `RecordTaskStatusChange` (`ShouldQueue`, driver `database`) registra el cambio en `task_logs`, escribe en el log y envía `TaskStatusChangedNotification` por correo (driver `log`) al responsable del proyecto y al asignado.
+3. `TaskBoardUpdated` se emite por Reverb en el canal privado `projects.{id}`; el tablero Kanban de otros usuarios se actualiza en vivo.
+4. `UserAccessChanged` se emite al instante al crear o editar un usuario, en su canal privado `App.Models.User.{id}` y en el canal `users` (solo admins). Si al usuario le cambian el rol, la sesión abierta se actualiza sin recargar: el menú y los permisos cambian, y si estaba en una página solo para admins ve un aviso de "sin acceso". Si lo desactivan, su sesión se cierra y vuelve al login con el motivo.
+
+Los canales privados se autorizan con el mismo JWT en `POST /api/broadcasting/auth` (`routes/channels.php`): `projects.{id}` para admins o miembros con tareas en el proyecto, `users` solo para admins.
+
+Para ver las notificaciones simuladas revisa `storage/logs/laravel.log`.
+
+## Frontend
+
+```
+resources/js
+├── components
+│   ├── ui          BaseInput, BaseSelect, BaseTextarea, BaseButton, BaseModal, DataTable, PaginationBar…
+│   ├── tasks       KanbanBoard, TaskCard, TaskModal, TaskComments, TaskActivity, TaskFiltersBar…
+│   ├── projects    ProjectFormModal
+│   ├── dashboard   StatCard, StatusDoughnut, CompletionChart (Chart.js)
+│   └── layout      AppLayout, GlobalSearch, ThemeToggle
+├── composables     useAsync, useValidation, useTheme
+├── services        http (axios + JWT), api (endpoints tipados), echo (Reverb)
+├── stores          auth, notifications, taskFilters (persistido), lookups
+├── types           interfaces de dominio (User, Project, Task, Comment…)
+└── views           Login, Dashboard, Projects, ProjectDetail, Tasks
+```
+
+## Calidad
+
+```bash
+php artisan test          # 25 tests (Feature + Unit)
+vendor/bin/pint           # estilo PHP
+pnpm run type-check       # vue-tsc
+pnpm run lint             # ESLint
+pnpm run format:check     # Prettier
+```
+
+## Funcionalidades adicionales implementadas
+
+- Tiempo real con Laravel Reverb en el tablero Kanban.
+- Dashboard con gráficas (Chart.js): distribución por estado y productividad de 14 días.
+- Exportación de tareas a CSV respetando los filtros.
+- Pruebas automatizadas de creación de tareas, cambio de estado, autorización, eventos y notificaciones.
+- Búsqueda global con debounce (`Ctrl + K`).
+- Dark mode con Tailwind, persistido y respetando la preferencia del sistema.
+- Drag & drop nativo en el Kanban con actualización optimista y reversión ante errores.
