@@ -3,13 +3,13 @@
 namespace App\Models;
 
 use App\Enums\TaskStatus;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['task_id', 'user_id', 'action', 'from_status', 'to_status', 'meta'])]
 class TaskLog extends Model
 {
+    protected $fillable = ['task_id', 'user_id', 'action', 'from_status', 'to_status', 'meta'];
+
     protected function casts(): array
     {
         return [

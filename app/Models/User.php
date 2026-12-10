@@ -3,8 +3,6 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,11 +10,17 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
-#[Fillable(['name', 'email', 'password', 'role', 'avatar', 'is_active'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements JWTSubject
 {
     use HasFactory, Notifiable;
+
+    protected $fillable = ['name', 'email', 'password', 'role', 'avatar', 'is_active'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected $attributes = [
+        'is_active' => true,
+    ];
 
     protected function casts(): array
     {
@@ -27,10 +31,6 @@ class User extends Authenticatable implements JWTSubject
             'is_active' => 'boolean',
         ];
     }
-
-    protected $attributes = [
-        'is_active' => true,
-    ];
 
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
