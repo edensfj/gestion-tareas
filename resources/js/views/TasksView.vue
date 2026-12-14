@@ -21,13 +21,14 @@ import TabsBar from '@/components/ui/TabsBar.vue';
 import UserAvatar from '@/components/ui/UserAvatar.vue';
 import { useAsync } from '@/composables/useAsync';
 import { tasksApi } from '@/services/api';
+import { taskEvents } from '@/services/echo';
 import { errorMessage } from '@/services/http';
 import { useAuthStore } from '@/stores/auth';
 import { useLookupStore } from '@/stores/lookups';
 import { useNotificationStore } from '@/stores/notifications';
 import { useTaskFiltersStore } from '@/stores/taskFilters';
 import type { TabItem, TableColumn, Task, TaskStatus } from '@/types';
-import { priorityOptions, statusLabels, statusTone, TASK_STATUSES, taskKey } from '@/utils/labels';
+import { dueOptions, priorityOptions, statusLabels, statusTone, TASK_STATUSES, taskKey } from '@/utils/labels';
 
 const auth = useAuthStore();
 const lookups = useLookupStore();
@@ -82,6 +83,8 @@ watch(filters, () => void reload(), { deep: true });
 
 onMounted(() => void run());
 
+taskEvents.on(() => void run());
+
 function goToPage(value: number): void {
     currentPage.value = value;
     void run();
@@ -98,15 +101,15 @@ function openTask(task: Task | null): void {
     drawerOpen.value = true;
 }
 
-async function exportCsv(): Promise<void> {
+async function exportExcel(): Promise<void> {
     exporting.value = true;
 
     try {
-        const blob = await tasksApi.exportCsv(filters.value);
+        const blob = await tasksApi.exportExcel(filters.value);
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `tareas-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.download = `tareas-${new Date().toISOString().slice(0, 10)}.xlsx`;
         link.click();
         URL.revokeObjectURL(url);
         notify.success('Exportación generada.');
@@ -125,9 +128,9 @@ async function exportCsv(): Promise<void> {
             :crumbs="[{ label: 'Dashboard', to: { name: 'dashboard' } }, { label: 'Tareas' }]"
         >
             <template #actions>
-                <BaseButton variant="outlined" :loading="exporting" @click="exportCsv">
+                <BaseButton variant="outlined" :loading="exporting" @click="exportExcel">
                     <IconExport class="size-5" />
-                    Exportar CSV
+                    Exportar Excel
                 </BaseButton>
                 <BaseButton v-if="auth.isAdmin" @click="openTask(null)">
                     <IconAdd class="size-5" />
@@ -139,7 +142,7 @@ async function exportCsv(): Promise<void> {
         <section class="overflow-hidden card" aria-label="Listado de tareas">
             <TabsBar v-model="tab" :tabs="tabs" label="Filtrar por estado" />
 
-            <div class="grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-[1fr_200px_180px_200px_auto]">
+            <div class="grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-[1fr_200px_160px_160px_200px_auto]">
                 <BaseInput
                     v-model="filters.search"
                     type="search"
@@ -162,6 +165,7 @@ async function exportCsv(): Promise<void> {
                     placeholder="Todas"
                     :options="priorityOptions"
                 />
+                <BaseSelect v-model="filters.due" label="Vencimiento" placeholder="Todas" :options="dueOptions" />
                 <BaseSelect
                     v-if="auth.isAdmin"
                     v-model="filters.assigned_to"

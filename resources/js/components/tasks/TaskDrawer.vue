@@ -8,6 +8,7 @@ import PriorityIcon from '@/components/tasks/PriorityIcon.vue';
 import PropertyRow from '@/components/tasks/PropertyRow.vue';
 import StatusMenu from '@/components/tasks/StatusMenu.vue';
 import TaskActivity from '@/components/tasks/TaskActivity.vue';
+import DueDate from '@/components/tasks/DueDate.vue';
 import TaskComments from '@/components/tasks/TaskComments.vue';
 import AlertMessage from '@/components/ui/AlertMessage.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
@@ -17,6 +18,7 @@ import TabsBar from '@/components/ui/TabsBar.vue';
 import UserAvatar from '@/components/ui/UserAvatar.vue';
 import { rules, useValidation } from '@/composables/useValidation';
 import { tasksApi } from '@/services/api';
+import { taskEvents } from '@/services/echo';
 import { errorMessage } from '@/services/http';
 import { useAuthStore } from '@/stores/auth';
 import { useNotificationStore } from '@/stores/notifications';
@@ -121,6 +123,19 @@ watch(
     },
     { immediate: true },
 );
+
+taskEvents.on((event) => {
+    if (!props.open || event.task.id !== props.taskId) {
+        return;
+    }
+
+    const lostAccess = event.action === 'deleted' || (!auth.isAdmin && event.task.assigned_to !== auth.user?.id);
+
+    if (lostAccess) {
+        notify.info(event.action === 'deleted' ? 'La tarea fue eliminada.' : 'Esta tarea ya no está asignada a ti.');
+        emit('close');
+    }
+});
 
 function merge(saved: Task): void {
     if (task.value) {
@@ -374,6 +389,13 @@ const inlineControl =
                                 :min="isNew ? todayIso() : undefined"
                                 :class="[inlineControl, errors.due_date ? '!border-error' : '']"
                                 @change="commitField('due_date')"
+                            />
+                            <DueDate
+                                v-if="!isNew"
+                                :date="form.due_date || null"
+                                :completed="task?.status === 'completada'"
+                                label-only
+                                class="shrink-0"
                             />
                         </PropertyRow>
                         <p v-if="errors.due_date" class="pl-32 text-xs text-error sm:pl-36" role="alert">

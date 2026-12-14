@@ -1,6 +1,6 @@
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { subscribeToOwnAccess } from '@/services/echo';
+import { subscribeToOwnChannel, taskEvents } from '@/services/echo';
 import { useAuthStore } from '@/stores/auth';
 import { useLookupStore } from '@/stores/lookups';
 import { useNotificationStore } from '@/stores/notifications';
@@ -41,7 +41,9 @@ export function useAccessWatcher() {
         () => auth.user?.id,
         (userId) => {
             unsubscribe();
-            unsubscribe = userId ? subscribeToOwnAccess(userId, handle) : () => undefined;
+            unsubscribe = userId
+                ? subscribeToOwnChannel(userId, handle, (event) => taskEvents.emit(event))
+                : () => undefined;
         },
         { immediate: true },
     );

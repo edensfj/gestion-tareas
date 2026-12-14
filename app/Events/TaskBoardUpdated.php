@@ -14,11 +14,22 @@ class TaskBoardUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(public Task $task, public string $action) {}
+    public function __construct(
+        public Task $task,
+        public string $action,
+        public ?int $previousAssigneeId = null,
+        public ?int $previousProjectId = null,
+    ) {}
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel("projects.{$this->task->project_id}")];
+        $projects = array_unique(array_filter([$this->task->project_id, $this->previousProjectId]));
+        $assignees = array_unique(array_filter([$this->task->assigned_to, $this->previousAssigneeId]));
+
+        return [
+            ...array_map(fn (int $id) => new PrivateChannel("projects.{$id}"), $projects),
+            ...array_map(fn (int $id) => new PrivateChannel("App.Models.User.{$id}"), $assignees),
+        ];
     }
 
     public function broadcastAs(): string

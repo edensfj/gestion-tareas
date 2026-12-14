@@ -22,13 +22,21 @@ import DataTable from '@/components/ui/DataTable.vue';
 import UiLabel from '@/components/ui/UiLabel.vue';
 import UserAvatar from '@/components/ui/UserAvatar.vue';
 import { projectsApi, tasksApi } from '@/services/api';
-import { subscribeToProject, type TaskBoardEvent } from '@/services/echo';
+import { subscribeToProject, taskEvents, type TaskBoardEvent } from '@/services/echo';
 import { errorMessage } from '@/services/http';
 import { useAuthStore } from '@/stores/auth';
 import { useLookupStore } from '@/stores/lookups';
 import { useNotificationStore } from '@/stores/notifications';
-import type { Project, TableColumn, Task, TaskPriority, TaskStatus, User } from '@/types';
-import { priorityOptions, projectStatusLabels, projectStatusTone, statusLabels, taskKey } from '@/utils/labels';
+import type { DueFilter, Project, TableColumn, Task, TaskPriority, TaskStatus, User } from '@/types';
+import { daysUntil } from '@/utils/dates';
+import {
+    dueOptions,
+    priorityOptions,
+    projectStatusLabels,
+    projectStatusTone,
+    statusLabels,
+    taskKey,
+} from '@/utils/labels';
 
 const props = defineProps<{ id: number }>();
 
@@ -45,7 +53,8 @@ const error = ref<string | null>(null);
 const busyIds = ref<number[]>([]);
 const creating = ref(false);
 const view = useLocalStorage<'kanban' | 'list'>('gt_project_view', 'kanban');
-const filters = reactive<{ search: string; priority: TaskPriority | ''; assignee: number | '' }>({
+const filters = reactive<{ search: string; priority: TaskPriority | ''; due: DueFilter | ''; assignee: number | '' }>({
+    due: '',
     search: '',
     priority: '',
     assignee: '',
@@ -93,11 +102,22 @@ const visibleTasks = computed(() => {
                 task.title.toLowerCase().includes(term) ||
                 taskKey(project.value?.name, task.id).toLowerCase() === term) &&
             (!filters.priority || task.priority === filters.priority) &&
+            (!filters.due || matchesDue(task, filters.due)) &&
             (!filters.assignee || task.assigned_to === filters.assignee),
     );
 });
 
-const hasFilters = computed(() => Boolean(filters.search || filters.priority || filters.assignee));
+const hasFilters = computed(() => Boolean(filters.search || filters.priority || filters.due || filters.assignee));
+
+function matchesDue(task: Task, due: DueFilter): boolean {
+    if (!task.due_date || task.status === 'completada') {
+        return false;
+    }
+
+    const days = daysUntil(task.due_date);
+
+    return due === 'today' ? days === 0 : days < 0;
+}
 
 const progress = computed(() => {
     const total = tasks.value.length;
@@ -123,7 +143,7 @@ async function load(): Promise<void> {
 }
 
 function upsert(task: Task): void {
-    if (task.project_id !== props.id) {
+    if (task.project_id !== props.id || (!auth.isAdmin && task.assigned_to !== auth.user?.id)) {
         tasks.value = tasks.value.filter((item) => item.id !== task.id);
         return;
     }
@@ -205,7 +225,7 @@ function closeDrawer(): void {
 }
 
 function resetFilters(): void {
-    Object.assign(filters, { search: '', priority: '', assignee: '' });
+    Object.assign(filters, { search: '', priority: '', due: '', assignee: '' });
 }
 
 watch(
@@ -235,6 +255,8 @@ onMounted(() => {
     void load();
     unsubscribe = subscribeToProject(props.id, onRealtime);
 });
+
+taskEvents.on(onRealtime);
 
 onBeforeUnmount(() => unsubscribe());
 </script>
@@ -302,6 +324,14 @@ onBeforeUnmount(() => unsubscribe());
                     :options="priorityOptions"
                     placeholder="Prioridad"
                     aria-label="Filtrar por prioridad"
+                    class="w-32 sm:w-40"
+                />
+                <BaseSelect
+                    v-model="filters.due"
+                    size="sm"
+                    :options="dueOptions"
+                    placeholder="Vencimiento"
+                    aria-label="Filtrar por vencimiento"
                     class="w-32 sm:w-40"
                 />
                 <AvatarGroup

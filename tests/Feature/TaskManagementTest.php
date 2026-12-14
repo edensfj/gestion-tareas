@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TaskStatus;
+use App\Events\TaskBoardUpdated;
 use App\Events\TaskStatusChanged;
 use App\Listeners\RecordTaskStatusChange;
 use App\Models\Project;
@@ -103,6 +104,30 @@ class TaskManagementTest extends TestCase
             ->assertJsonPath('counts.all', 2);
     }
 
+    public function test_tasks_can_be_filtered_by_due_today_and_overdue(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $today = Task::factory()->withStatus(TaskStatus::Pendiente)->create(['due_date' => now()->toDateString()]);
+        $overdue = Task::factory()->withStatus(TaskStatus::EnProgreso)->create(['due_date' => now()->subDays(3)->toDateString()]);
+        Task::factory()->withStatus(TaskStatus::Completada)->create(['due_date' => now()->subDays(3)->toDateString()]);
+        Task::factory()->withStatus(TaskStatus::Pendiente)->create(['due_date' => now()->addDays(3)->toDateString()]);
+
+        $this->actingAs($admin, 'api')
+            ->getJson(route('api.tasks.index', ['due' => 'today']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $today->id);
+
+        $this->getJson(route('api.tasks.index', ['due' => 'overdue']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $overdue->id);
+
+        $this->getJson(route('api.tasks.index', ['due' => 'manana']))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.due.0', 'El filtro de vencimiento no es válido.');
+    }
+
     public function test_status_change_respects_valid_transitions(): void
     {
         $member = User::factory()->create();
@@ -164,6 +189,29 @@ class TaskManagementTest extends TestCase
         Notification::assertNotSentTo($member, TaskStatusChangedNotification::class);
     }
 
+    public function test_reassigning_a_task_notifies_previous_and_new_assignee_in_realtime(): void
+    {
+        Event::fake([TaskBoardUpdated::class]);
+
+        $admin = User::factory()->admin()->create();
+        [$previous, $next] = User::factory()->count(2)->create();
+        $task = Task::factory()->create(['assigned_to' => $previous->id]);
+
+        $this->actingAs($admin, 'api')
+            ->patchJson(route('api.tasks.update', $task), ['assigned_to' => $next->id])
+            ->assertOk();
+
+        Event::assertDispatched(TaskBoardUpdated::class, function (TaskBoardUpdated $event) use ($task, $previous, $next): bool {
+            $channels = array_map(fn ($channel): string => $channel->name, $event->broadcastOn());
+
+            return $channels === [
+                "private-projects.{$task->project_id}",
+                "private-App.Models.User.{$next->id}",
+                "private-App.Models.User.{$previous->id}",
+            ];
+        });
+    }
+
     public function test_member_can_comment_on_assigned_task(): void
     {
         $member = User::factory()->create();
@@ -185,10 +233,12 @@ class TaskManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
         $task = Task::factory()->create();
 
-        $this->actingAs($admin, 'api')
+        $response = $this->actingAs($admin, 'api')
             ->get(route('api.tasks.export'))
             ->assertOk()
-            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $this->assertStringStartsWith('PK', $response->streamedContent());
 
         $this->actingAs($admin, 'api')
             ->deleteJson(route('api.tasks.destroy', $task))

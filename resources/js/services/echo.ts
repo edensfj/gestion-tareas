@@ -1,3 +1,4 @@
+import { useEventBus } from '@vueuse/core';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { TOKEN_KEY } from '@/services/http';
@@ -7,6 +8,8 @@ export interface TaskBoardEvent {
     action: 'created' | 'updated' | 'status_changed' | 'deleted';
     task: Task;
 }
+
+export const taskEvents = useEventBus<TaskBoardEvent>('task-updated');
 
 let echo: Echo<'reverb'> | null = null;
 let echoToken: string | null = null;
@@ -62,8 +65,21 @@ export function subscribeToProject(projectId: number, handler: (event: TaskBoard
     return subscribe(`projects.${projectId}`, '.task.updated', handler);
 }
 
-export function subscribeToOwnAccess(userId: number, handler: (event: UserAccessEvent) => void): () => void {
-    return subscribe(`App.Models.User.${userId}`, '.user.access', handler);
+export function subscribeToOwnChannel(
+    userId: number,
+    onAccess: (event: UserAccessEvent) => void,
+    onTask: (event: TaskBoardEvent) => void,
+): () => void {
+    const instance = client();
+
+    if (instance === null) {
+        return () => undefined;
+    }
+
+    const channelName = `App.Models.User.${userId}`;
+    instance.private(channelName).listen('.user.access', onAccess).listen('.task.updated', onTask);
+
+    return () => instance.leave(channelName);
 }
 
 export function subscribeToUsers(handler: (event: UserAccessEvent) => void): () => void {

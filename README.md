@@ -127,7 +127,7 @@ Contraseña: `password`
 
 - **Roles:** el administrador gestiona proyectos, tareas y usuarios. El miembro solo ve y trabaja sus tareas asignadas.
 - **Kanban:** las tarjetas se mueven libremente entre columnas con drag & drop.
-- **Tareas:** filtros, paginación, comentarios, historial de cambios y exportación a CSV.
+- **Tareas:** filtros, paginación, comentarios, historial de cambios y exportación a Excel.
 - **Tiempo real:** el tablero se actualiza en vivo. Si un admin cambia el rol o desactiva a un usuario, su sesión abierta se actualiza o se cierra al instante.
 - **Notificaciones:** cada cambio de estado se registra y se notifica por correo desde una cola (ver `storage/logs/laravel.log`).
 - **Extras:** dashboard con gráficas, búsqueda global (`Ctrl + K`) y modo oscuro.

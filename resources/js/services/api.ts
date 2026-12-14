@@ -99,7 +99,7 @@ export const tasksApi = {
         const { data } = await http.post<Resource<Comment>>(`/tasks/${taskId}/comments`, { body });
         return data.data;
     },
-    async exportCsv(filters: TaskFilters = {}): Promise<Blob> {
+    async exportExcel(filters: TaskFilters = {}): Promise<Blob> {
         const { data } = await http.get<Blob>('/tasks/export', {
             params: cleanParams({ ...filters, page: undefined }),
             responseType: 'blob',

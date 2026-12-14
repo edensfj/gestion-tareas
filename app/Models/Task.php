@@ -68,6 +68,9 @@ class Task extends Model
             ->when($filters['priority'] ?? null, fn (Builder $q, string $priority) => $q->where('priority', $priority))
             ->when($filters['project_id'] ?? null, fn (Builder $q, int|string $projectId) => $q->where('project_id', $projectId))
             ->when($filters['assigned_to'] ?? null, fn (Builder $q, int|string $userId) => $q->where('assigned_to', $userId))
+            ->when($filters['due'] ?? null, fn (Builder $q, string $due) => $q
+                ->where('status', '!=', TaskStatus::Completada->value)
+                ->whereDate('due_date', $due === 'today' ? '=' : '<', now()->toDateString()))
             ->when($filters['search'] ?? null, function (Builder $q, string $term): void {
                 $q->where(function (Builder $inner) use ($term): void {
                     $inner->where('title', 'like', "%{$term}%")

@@ -136,11 +136,14 @@ export interface ProjectFilters {
     per_page?: number;
 }
 
+export type DueFilter = 'today' | 'overdue';
+
 export interface TaskFilters {
     status?: TaskStatus | '';
     priority?: TaskPriority | '';
     project_id?: number | '';
     assigned_to?: number | '';
+    due?: DueFilter | '';
     search?: string;
     sort?: string;
     page?: number;

@@ -17,6 +17,7 @@ import UiLabel from '@/components/ui/UiLabel.vue';
 import UserAvatar from '@/components/ui/UserAvatar.vue';
 import { useAsync } from '@/composables/useAsync';
 import { dashboardApi } from '@/services/api';
+import { taskEvents } from '@/services/echo';
 import { useAuthStore } from '@/stores/auth';
 import type { TableColumn, Task } from '@/types';
 import { relativeDays } from '@/utils/dates';
@@ -37,6 +38,8 @@ const columns: TableColumn<Task>[] = [
 ];
 
 onMounted(() => void run());
+
+taskEvents.on(() => void run());
 
 function openTask(task: Task): void {
     void router.push({ name: 'project-detail', params: { id: task.project_id }, query: { tarea: task.id } });

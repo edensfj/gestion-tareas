@@ -1,4 +1,4 @@
-import type { ProjectStatus, SelectOption, TaskPriority, TaskStatus, Tone } from '@/types';
+import type { DueFilter, ProjectStatus, SelectOption, TaskPriority, TaskStatus, Tone } from '@/types';
 
 export const TASK_STATUSES: readonly TaskStatus[] = ['pendiente', 'en_progreso', 'en_revision', 'completada'] as const;
 export const TASK_PRIORITIES: readonly TaskPriority[] = ['critica', 'alta', 'media', 'baja'] as const;
@@ -90,6 +90,11 @@ export const priorityOptions: SelectOption<TaskPriority>[] = TASK_PRIORITIES.map
     value,
     label: priorityLabels[value],
 }));
+
+export const dueOptions: SelectOption<DueFilter>[] = [
+    { value: 'today', label: 'Vencen hoy' },
+    { value: 'overdue', label: 'Vencidas' },
+];
 
 export const projectStatusOptions: SelectOption<ProjectStatus>[] = (['activo', 'archivado'] as const).map((value) => ({
     value,
